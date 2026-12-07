@@ -41,8 +41,8 @@ public sealed record HistoryRow(
 /// <param name="ActiveCount">Non-removed subscriptions with at least one chargeable day in the period (D8).</param>
 public sealed record CurrencyTotal(string Currency, int MinorUnit, decimal Total, decimal MonthlyAverage, int ActiveCount);
 
-/// <param name="Cost">The exact, unrounded cost of the period.</param>
-/// <param name="ChargedDays">The number of chargeable days: inside start and end, outside every pause.</param>
+/// <param name="Cost">The exact, unrounded sum of the amounts of the charges dated in the period.</param>
+/// <param name="ChargedDays">The number of chargeable days: inside start and end, outside every pause. It measures activity, not charges.</param>
 public sealed record PeriodCharge(Fraction Cost, int ChargedDays);
 
 /// <summary>Read-side calculations. Pure functions: nothing time-dependent is stored (BR-021).</summary>
@@ -181,10 +181,9 @@ public static class SubscriptionCalculator
     }
 
     /// <summary>
-    /// The exact cost of one subscription over the period, day by day without a per-day loop. The range is clamped to the start and
-    /// end dates (both inclusive) and split at every price change, pause boundary and Jan 1, so the price and the pause state are
-    /// constant inside a segment and a segment never spans two calendar years. A segment costs
-    /// <c>yearly * days / days-in-year</c> as one exact division; nothing is rounded here (R2.4).
+    /// The exact cost of one subscription over the period: the sum of the amounts of the charges dated inside it
+    /// (see <see cref="ChargeSchedule"/>). Nothing is prorated and nothing is rounded here (R2.4). Activity is a separate
+    /// property: <see cref="PeriodCharge.ChargedDays"/> counts the chargeable days and is never derived from the charges.
     /// </summary>
     public static PeriodCharge PeriodCost(SubscriptionState state, ReportPeriod period, IReadOnlyList<PausePeriod> pauses)
     {
@@ -198,53 +197,32 @@ public static class SubscriptionCalculator
             return new PeriodCharge(Fraction.Zero, 0);
         }
 
-        var starts = new SortedSet<DateOnly> { from };
-        foreach (var e in state.Entries)
-        {
-            AddBreakpoint(starts, e.EffectiveFrom, from, to);
-        }
-
-        foreach (var p in pauses)
-        {
-            AddBreakpoint(starts, p.PauseDate, from, to);
-            if (p.ResumeDate is { } resume)
-            {
-                AddBreakpoint(starts, resume, from, to);
-            }
-        }
-
-        for (var year = from.Year + 1; year <= to.Year; year++)
-        {
-            starts.Add(new DateOnly(year, 1, 1));
-        }
-
-        var ordered = starts.ToList();
         var cost = Fraction.Zero;
-        var charged = 0;
-        for (var i = 0; i < ordered.Count; i++)
+        foreach (var charge in ChargeSchedule.Charges(state, period, pauses))
         {
-            var a = ordered[i];
-            var b = i + 1 < ordered.Count ? ordered[i + 1].AddDays(-1) : to;
-            if (IsPausedOn(pauses, a))
-            {
-                continue;
-            }
-
-            var price = PriceInEffect(state, a) ?? state.Entries.MinBy(x => x.EffectiveFrom)!;
-            var days = b.DayNumber - a.DayNumber + 1;
-            cost += price.Cadence.Yearly(price.Amount) * days / (DateTime.IsLeapYear(a.Year) ? 366 : 365);
-            charged += days;
+            cost += Fraction.FromDecimal(charge.Amount);
         }
 
-        return new PeriodCharge(cost, charged);
+        return new PeriodCharge(cost, ChargeableDays(from, to, pauses));
     }
 
-    private static void AddBreakpoint(SortedSet<DateOnly> starts, DateOnly day, DateOnly from, DateOnly to)
+    /// <summary>The days of <c>[from, to]</c> outside every pause, in closed form. A cursor keeps overlapping periods from being subtracted twice.</summary>
+    private static int ChargeableDays(DateOnly from, DateOnly to, IReadOnlyList<PausePeriod> pauses)
     {
-        if (day > from && day <= to)
+        var total = to.DayNumber - from.DayNumber + 1;
+        var covered = from.DayNumber - 1;
+        foreach (var p in pauses.OrderBy(x => x.PauseDate))
         {
-            starts.Add(day);
+            var first = Math.Max(p.PauseDate.DayNumber, covered + 1);
+            var last = Math.Min(p.ResumeDate is { } resume ? resume.DayNumber - 1 : to.DayNumber, to.DayNumber);
+            if (last >= first)
+            {
+                total -= last - first + 1;
+                covered = last;
+            }
         }
+
+        return total;
     }
 
     /// <summary>
