@@ -12,7 +12,8 @@ namespace Subscribed.Api.Tests;
 /// The host clock cannot be pinned to a past date (the sign-in tokens carry real timestamps and the embedded catalog rejects a
 /// date after the clock), so exact figures use explicit calendar years (2024 and 2025) that do not depend on today, and
 /// everything that does depend on today (the default year, the rolling windows, the pause buttons) is computed from the host
-/// clock in the test. Exact day-fraction arithmetic for every period kind is covered by the unit tests, which take an explicit today.
+/// clock in the test. A period total is the sum of the charges that fall inside the period (#58); the charge-date arithmetic for
+/// every cadence and period kind is covered by the unit tests, which take an explicit today.
 /// </summary>
 public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
 {
@@ -44,7 +45,6 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
 
     private static string Id(JsonElement detail) => detail.GetProperty("id").GetString()!;
 
-    private static decimal Amount(JsonElement e) => decimal.Parse(e.GetString()!, CultureInfo.InvariantCulture);
 
     private static Task<JsonElement> AddPauseAsync(ApiTestHost host, JsonElement detail, string pauseDate, string? resumeDate, string query = "") =>
         SendOkAsync(host, HttpMethod.Post, $"{Base}/{Id(detail)}/pauses{query}", new { pauseDate, resumeDate }, ETag(detail));
@@ -74,29 +74,29 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
     }
 
     [Fact]
-    public async Task A_calendar_year_total_follows_the_price_change_day_by_day_and_the_detail_agrees()
+    public async Task A_calendar_year_total_follows_the_price_change_by_charge_and_the_detail_agrees()
     {
         await using var host = await HostAsync();
         var created = await AddAsync(host, NewBody(host, "StreamCo", amount: "100.00", start: "2020-01-01"));
         var priced = await SendOkAsync(host, HttpMethod.Post, $"{Base}/{Id(created)}/prices",
             new { effectiveFrom = "2025-07-01", amount = "200.00", cadenceUnit = "month", cadenceCount = 1 }, ETag(created));
 
-        // 100/month to Jun 30 (181 days), 200/month from Jul 1 (184 days) of 2025: (1200 * 181 + 2400 * 184) / 365 = 1804.93.
+        // Charges fall on the 1st: 100 on Jan 1 - Jun 1 (6 charges), 200 on Jul 1 - Dec 1 (6 charges) of 2025: 600 + 1200 = 1800.00.
         var overview = await OverviewForAsync(host, "year-2025");
         var period = overview.GetProperty("period");
         Assert.Equal(("year-2025", "2025-01-01", "2025-12-31", 12), (period.GetProperty("key").GetString(), period.GetProperty("from").GetString(), period.GetProperty("to").GetString(), period.GetProperty("months").GetInt32()));
         var totals = overview.GetProperty("totals")[0];
-        Assert.Equal("1804.93", totals.GetProperty("total").GetString());
-        Assert.Equal("150.41", totals.GetProperty("monthlyAverage").GetString());   // 1804.93150... / 12, from the unrounded sum
+        Assert.Equal("1800.00", totals.GetProperty("total").GetString());
+        Assert.Equal("150.00", totals.GetProperty("monthlyAverage").GetString());   // 1800 / 12
         Assert.Equal(1, totals.GetProperty("activeCount").GetInt32());
 
         var row = Row(overview, "StreamCo");
-        Assert.Equal("1804.93", row.GetProperty("periodTotal").GetString());
+        Assert.Equal("1800.00", row.GetProperty("periodTotal").GetString());
         Assert.True(row.GetProperty("activeInPeriod").GetBoolean());
 
         var detail = await DetailForAsync(host, Id(priced), "year-2025");
         Assert.Equal("year-2025", detail.GetProperty("period").GetProperty("key").GetString());
-        Assert.Equal("1804.93", detail.GetProperty("periodTotal").GetString());
+        Assert.Equal("1800.00", detail.GetProperty("periodTotal").GetString());
 
         // Before the first day of the history the subscription costs nothing.
         Assert.Equal("0.00", Row(await OverviewForAsync(host, "year-2019"), "StreamCo").GetProperty("periodTotal").GetString());
@@ -120,17 +120,38 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
         Assert.Equal(Iso(today), next.GetProperty("from").GetString());
         Assert.Equal(Iso(today.AddMonths(12).AddDays(-1)), next.GetProperty("to").GetString());
 
-        // 100 a month for the whole window is 1200 to the day-fraction rounding of a 365 or 366 day year.
+        // A monthly charge anchored on day 1 falls exactly 12 times in a 12-month window, whatever today is: 12 x 100 = 1200.00.
         foreach (var key in new[] { "last-12-months", "next-12-months" })
         {
             var overview = await OverviewForAsync(host, key);
-            Assert.InRange(Amount(overview.GetProperty("totals")[0].GetProperty("total")), 1199.00m, 1201.00m);
-            Assert.InRange(Amount(overview.GetProperty("totals")[0].GetProperty("monthlyAverage")), 99.90m, 100.10m);
+            Assert.Equal("1200.00", overview.GetProperty("totals")[0].GetProperty("total").GetString());
+            Assert.Equal("100.00", overview.GetProperty("totals")[0].GetProperty("monthlyAverage").GetString());
 
             var detail = await DetailForAsync(host, Id(created), key);
             Assert.Equal(key, detail.GetProperty("period").GetProperty("key").GetString());
             Assert.Equal(Row(overview, "StreamCo").GetProperty("periodTotal").GetString(), detail.GetProperty("periodTotal").GetString());
         }
+    }
+
+    [Fact]
+    public async Task A_subscription_with_chargeable_days_but_no_charge_in_the_period_is_active_and_totals_zero()
+    {
+        await using var host = await HostAsync();
+        // Yearly 100 from 2024-06-01 to 2025-03-31: it runs for 90 days of 2025, but its charge dates are Jun 1 2024 and Jun 1 2025,
+        // so no charge falls in 2025. It is active in the period (it had chargeable days) with a period total of zero.
+        await AddAsync(host, NewBody(host, "Annual", amount: "100.00", unit: "year", start: "2024-06-01", end: "2025-03-31"));
+
+        var overview = await OverviewForAsync(host, "year-2025");
+        var row = Row(overview, "Annual");
+        Assert.Equal("0.00", row.GetProperty("periodTotal").GetString());
+        Assert.True(row.GetProperty("activeInPeriod").GetBoolean());
+        var totals = overview.GetProperty("totals")[0];
+        Assert.Equal("0.00", totals.GetProperty("total").GetString());
+        Assert.Equal("0.00", totals.GetProperty("monthlyAverage").GetString());
+        Assert.Equal(1, totals.GetProperty("activeCount").GetInt32());
+
+        // The charge on 2024-06-01 is in 2024.
+        Assert.Equal("100.00", Row(await OverviewForAsync(host, "year-2024"), "Annual").GetProperty("periodTotal").GetString());
     }
 
     [Fact]
@@ -193,11 +214,11 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
         Assert.DoesNotContain(overview.GetProperty("subscriptions").EnumerateArray(), r => r.GetProperty("name").GetString() == "Gone");
 
         var ended = Row(overview, "Ended");
-        Assert.Equal("295.89", ended.GetProperty("periodTotal").GetString());   // Jan 1 - Mar 31 = 90 days: 1200 * 90 / 365
+        Assert.Equal("300.00", ended.GetProperty("periodTotal").GetString());   // charges on Jan 1, Feb 1 and Mar 1
         Assert.True(ended.GetProperty("activeInPeriod").GetBoolean());
 
         var later = Row(overview, "Later");
-        Assert.Equal("101.92", later.GetProperty("periodTotal").GetString());   // Dec 1 - Dec 31 = 31 days: 1200 * 31 / 365
+        Assert.Equal("100.00", later.GetProperty("periodTotal").GetString());   // one charge, on Dec 1
         Assert.True(later.GetProperty("activeInPeriod").GetBoolean());
 
         var over = Row(overview, "LongOver");
@@ -206,7 +227,7 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
 
         var totals = overview.GetProperty("totals")[0];
         Assert.Equal(2, totals.GetProperty("activeCount").GetInt32());
-        Assert.Equal("397.81", totals.GetProperty("total").GetString());   // (1200 * 90 + 1200 * 31) / 365 = 397.8082
+        Assert.Equal("400.00", totals.GetProperty("total").GetString());   // 300.00 + 100.00
 
         // In 2024 only "Ended" and "LongOver" had chargeable days, and "Later" had none.
         var previous = await OverviewForAsync(host, "year-2024");
@@ -315,12 +336,13 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
         Assert.Equal("2025-03-01", history[0].GetProperty("pauseDate").GetString());
         Assert.Equal("2025-04-01", history[0].GetProperty("resumeDate").GetString());
 
-        // 31 paused days of 365: 1200 * 334 / 365 = 1098.08, in the detail and in the overview.
+        // The Mar 1 charge falls inside the pause [Mar 1, Apr 1) and is skipped; Apr 1 is charged again: 11 charges = 1100.00,
+        // in the detail and in the overview.
         Assert.Equal("year-2025", detail.GetProperty("period").GetProperty("key").GetString());
-        Assert.Equal("1098.08", detail.GetProperty("periodTotal").GetString());
+        Assert.Equal("1100.00", detail.GetProperty("periodTotal").GetString());
         var overview = await OverviewForAsync(host, "year-2025");
-        Assert.Equal("1098.08", Row(overview, "StreamCo").GetProperty("periodTotal").GetString());
-        Assert.Equal("1098.08", overview.GetProperty("totals")[0].GetProperty("total").GetString());
+        Assert.Equal("1100.00", Row(overview, "StreamCo").GetProperty("periodTotal").GetString());
+        Assert.Equal("1100.00", overview.GetProperty("totals")[0].GetProperty("total").GetString());
 
         // The pause is outside the current year, so the default year is untouched.
         Assert.Equal("1200.00", (await DetailForAsync(host, Id(created), null)).GetProperty("periodTotal").GetString());
@@ -354,7 +376,7 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
         var created = await AddAsync(host, NewBody(host, amount: "100.00", start: "2020-01-01"));
         var withPause = await AddPauseAsync(host, created, "2025-03-01", "2025-04-01");
         var periodId = withPause.GetProperty("pauseHistory")[0].GetProperty("id").GetString()!;
-        Assert.Equal("1098.08", (await DetailForAsync(host, Id(created), "year-2025")).GetProperty("periodTotal").GetString());
+        Assert.Equal("1100.00", (await DetailForAsync(host, Id(created), "year-2025")).GetProperty("periodTotal").GetString());
 
         using var response = await host.SendAsync(HttpMethod.Delete, $"{Base}/{Id(created)}/pauses/{periodId}?period=year-2025", ifMatch: ETag(withPause));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -538,7 +560,7 @@ public sealed class SubscriptionPeriodApiTests(PostgresFixture pg)
         await using var host = await HostAsync();
         var created = await AddAsync(host, NewBody(host, "Window", amount: "100.00", start: "2025-02-01", end: "2025-03-31"));
         var before = (await DetailForAsync(host, Id(created), "year-2025")).GetProperty("periodTotal").GetString();
-        Assert.Equal("193.97", before);   // Feb 1 - Mar 31 = 59 days: 1200 * 59 / 365
+        Assert.Equal("200.00", before);   // charges on Feb 1 and Mar 1
 
         var early = await AddPauseAsync(host, created, "2024-06-01", "2024-07-01", "?period=year-2025");
         Assert.Equal(before, early.GetProperty("periodTotal").GetString());

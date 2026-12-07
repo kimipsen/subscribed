@@ -127,7 +127,10 @@ public sealed class SubscriptionPauseApiTests(PostgresFixture pg)
     [Fact]
     public async Task The_overview_reports_the_paused_row_with_its_version_and_charges_a_paused_subscription_only_for_the_days_before_the_pause()
     {
-        // The real clock is used here, so the totals are asserted as a range: wi2 pins the clock and asserts exact period totals.
+        // The real clock is used, so whether a charge falls after today (and is removed by pausing today) depends on the date: the
+        // assertions hold under the charge-based rule either way. A pause drops the charges dated on or after today, so the total
+        // cannot grow, and resuming on the same day removes the pause period, so the same charges count again. The strict "a pause
+        // removes the later charges" case is in the unit tests, where today is explicit.
         await using var host = await MemberHostAsync();
         var keep = await AddAsync(host, NewBody(host, "Keep", amount: "100.00"));
         var pausable = await AddAsync(host, NewBody(host, "Pausable", amount: "50.00"));
