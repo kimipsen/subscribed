@@ -85,8 +85,8 @@ creates the table, records version 3 and re-applies `grants.sql`, and readiness 
 
 ## Period totals and pause periods
 
-The overview and the detail show what a subscription **costs over a chosen period**, calculated day by day from its price
-history, its start and end dates and its pause periods. This replaces the old run-rate "per year" figure.
+The overview and the detail show what a subscription **costs over a chosen period**: the sum of the charges that fall inside it,
+worked out from its price history, its start and end dates and its pause periods. This replaces the old run-rate "per year" figure.
 
 ### `/api/subscriptions`
 
@@ -118,10 +118,24 @@ history, its start and end dates and its pause periods. This replaces the old ru
   The old `monthly` and `yearly` names are gone. A currency whose subscriptions had no chargeable day keeps its line with `0.00`
   and an `activeCount` of 0.
   Because the panel rounds the sum and each row rounds itself, a total can differ from the sum of the displayed rows by one minor unit.
-- **The calculation.** For every segment of days where the price and the pause state are constant (split at each price change,
-  each pause boundary and every Jan 1), the cost is `yearly price * days / days-in-that-year` (365 or 366), as an exact fraction.
-  Nothing is rounded inside the calculation. Example: 100 a month from Jan 1 and 120 a month from Jul 1 gives
-  `1200 * 181/365 + 1440 * 184/365 = 1320.99` for the year.
+- **The calculation.** A subscription's period total is the sum of its **charges** dated inside the period (both ends
+  inclusive); nothing is prorated by the day. The first charge is on the start date, then one every cadence (every N weeks, months
+  or years), always counted from the anchor date, so month ends clamp (monthly from Jan 31 charges Jan 31, Feb 28, Mar 31,
+  Apr 30). A charge costs the price entry in effect on its date. A price change with the same cadence keeps the schedule; a
+  cadence change restarts it on that entry's `effectiveFrom`. A charge dated inside a pause is skipped, and the schedule restarts
+  on the resume date, which is charged; an open pause has no further charges. The end date is inclusive. Nothing is rounded
+  inside the calculation.
+  - Example: 100 a month from Jan 1 and 120 a month from Jul 1 gives `6 * 100 + 6 * 120 = 1320.00` for 2026.
+  - Example: a yearly 1200 charged on 2025-03-15 counts in 2025 and again in 2026 (on 2026-03-15). *Next 12 months* lists the
+    charges that will fall inside it.
+  - A pause shorter than the cadence adds a charge: the resume date is charged and becomes the new anchor.
+  - `activeInPeriod` and `activeCount` are unchanged. A subscription with chargeable days but no charge in the period has a
+    total of `0.00` and still counts.
+- **Changed in this release.** Period totals now count charges, not prorated days, so the headline figures change (the rows,
+  the group totals, the overview total and monthly average, the detail page and the MCP read tools). A subscription whose price
+  never changed can show a different figure; a weekly one now counts 52 or 53 charges. *Next 12 months* is a cash-flow forecast
+  of the charges that will fall in the window, not a per-day accrual. There is no data migration: the new rule applies on the
+  first request after deploy. Normalized monthly and yearly figures, activity, events and storage are unchanged.
 - **Removed subscriptions** are not in the response. The detail `period`, `periodTotal` and `pauseHistory` are always present;
   `pauseHistory` is chronological and is not filtered by the period.
 
