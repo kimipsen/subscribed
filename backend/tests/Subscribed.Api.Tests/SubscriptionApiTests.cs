@@ -21,6 +21,24 @@ public sealed class SubscriptionApiTests(PostgresFixture pg)
 
     internal static string Day(ApiTestHost host, int offset) => Today(host).AddDays(offset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// Test-side count of the charges of a fixed-step weekly line in a calendar year: <c>anchor + stepDays * k</c> dated inside the
+    /// year. Deliberately independent of <c>ChargeSchedule</c>, so the API tests do not reuse the code under test.
+    /// </summary>
+    internal static int CountCharges(DateOnly anchor, int stepDays, int year)
+    {
+        var count = 0;
+        for (var charge = anchor; charge.Year <= year; charge = charge.AddDays(stepDays))
+        {
+            if (charge.Year == year)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     internal async Task<ApiTestHost> MemberHostAsync()
     {
         var host = await ApiTestHost.StartAsync(pg);
@@ -305,10 +323,15 @@ public sealed class SubscriptionApiTests(PostgresFixture pg)
         Assert.Equal(Today(host).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), overview.GetProperty("asOf").GetString());
         var totals = overview.GetProperty("totals");
         Assert.Equal(["DKK", "EUR"], totals.EnumerateArray().Select(t => t.GetProperty("currency").GetString()));
-        // The default period is the current calendar year, and every subscription started before it at a constant price:
-        // DKK total 1548 + 1490 + 2340 + 780 = 6158.00, average 6158 / 12 = 513.1666… → 513.17.
-        Assert.Equal("6158.00", totals[0].GetProperty("total").GetString());
-        Assert.Equal("513.17", totals[0].GetProperty("monthlyAverage").GetString());
+        // The default period is the current calendar year, and every subscription started before it at a constant price. The total is
+        // the sum of the charges in the year: monthly 129 x 12 = 1548.00 and yearly 1490 x 1 = 1490.00 are fixed; the weekly 45 and
+        // biweekly 30 lines are counted by a helper that does not use ChargeSchedule, because their count shifts with the calendar.
+        var year = Today(host).Year;
+        var weekly = 45m * CountCharges(DateOnly.Parse(FullYearStart(host), CultureInfo.InvariantCulture), 7, year);
+        var biweekly = 30m * CountCharges(DateOnly.Parse(FullYearStart(host), CultureInfo.InvariantCulture), 14, year);
+        var dkkTotal = 1548m + 1490m + weekly + biweekly;
+        Assert.Equal(dkkTotal.ToString("F2", CultureInfo.InvariantCulture), totals[0].GetProperty("total").GetString());
+        Assert.Equal(Math.Round(dkkTotal / 12m, 2, MidpointRounding.AwayFromZero).ToString("F2", CultureInfo.InvariantCulture), totals[0].GetProperty("monthlyAverage").GetString());
         Assert.Equal(4, totals[0].GetProperty("activeCount").GetInt32());
         Assert.Equal("1080.00", totals[1].GetProperty("total").GetString());
         Assert.Equal("90.00", totals[1].GetProperty("monthlyAverage").GetString());
@@ -326,7 +349,10 @@ public sealed class SubscriptionApiTests(PostgresFixture pg)
 
         var totals = (await OverviewAsync(host)).GetProperty("totals");
         Assert.Equal(["DKK", "EUR", "USD"], totals.EnumerateArray().Select(t => t.GetProperty("currency").GetString()));
-        Assert.Equal(("3888.00", "324.00"), (totals[0].GetProperty("total").GetString(), totals[0].GetProperty("monthlyAverage").GetString()));
+        // StreamCo 129 x 12 charges plus NewsDaily 45 x the number of weekly charges in the current year (test-side count).
+        var dkkTotal = 1548m + 45m * CountCharges(DateOnly.Parse(FullYearStart(host), CultureInfo.InvariantCulture), 7, Today(host).Year);
+        Assert.Equal((dkkTotal.ToString("F2", CultureInfo.InvariantCulture), Math.Round(dkkTotal / 12m, 2, MidpointRounding.AwayFromZero).ToString("F2", CultureInfo.InvariantCulture)),
+            (totals[0].GetProperty("total").GetString(), totals[0].GetProperty("monthlyAverage").GetString()));
         Assert.Equal(("143.88", "11.99"), (totals[1].GetProperty("total").GetString(), totals[1].GetProperty("monthlyAverage").GetString()));
         Assert.Equal(("59.88", "4.99"), (totals[2].GetProperty("total").GetString(), totals[2].GetProperty("monthlyAverage").GetString()));
     }
@@ -370,14 +396,14 @@ public sealed class SubscriptionApiTests(PostgresFixture pg)
         Assert.True(history[0].GetProperty("current").GetBoolean());
         Assert.True(history[0].GetProperty("upcoming").GetBoolean());
 
-        // It starts 18 days from now, which is always inside the next 12 months: 60/month from then, so a positive total below
-        // 12 months of it (the calendar year would miss it when it starts next year).
+        // It starts 18 days from now, which is always inside the next 12 months. Charge k falls on start + k months, so k = 0..11
+        // are always inside [today, today + 12 months - 1 day] and k = 12 never is: exactly 12 x 60 = 720.00 (the calendar year
+        // would miss it when it starts next year).
         var overview = await OverviewForPeriodAsync(host, "next-12-months");
         var row = Row(overview, "KidsClub");
         Assert.False(row.GetProperty("upcomingPriceChange").GetBoolean());
         Assert.True(row.GetProperty("activeInPeriod").GetBoolean());
-        var total = decimal.Parse(row.GetProperty("periodTotal").GetString()!, CultureInfo.InvariantCulture);
-        Assert.InRange(total, 600m, 720m);
+        Assert.Equal("720.00", row.GetProperty("periodTotal").GetString());
         Assert.Equal(1, overview.GetProperty("totals").GetArrayLength());
         Assert.Equal(1, overview.GetProperty("totals")[0].GetProperty("activeCount").GetInt32());
     }

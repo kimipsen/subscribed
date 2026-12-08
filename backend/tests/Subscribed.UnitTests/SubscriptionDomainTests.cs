@@ -515,12 +515,14 @@ public sealed class SubscriptionCalculatorTests
         Assert.Equal([true, false], before.Select(r => r.Current));
         Assert.Equal([false, true], before.Select(r => r.Upcoming));
         Assert.True(SubscriptionCalculator.UpcomingPriceChange(state, new DateOnly(2026, 12, 31)));
+        // Twelve monthly charges of 129 on the 1st of each month of 2026.
         Assert.Equal(1548.00m, Assert.Single(Totals([state])).Total);
 
         var after = SubscriptionCalculator.History(state, new DateOnly(2027, 1, 1));
         Assert.Equal([false, true], after.Select(r => r.Current));
         Assert.Equal([false, false], after.Select(r => r.Upcoming));
         Assert.False(SubscriptionCalculator.UpcomingPriceChange(state, new DateOnly(2027, 1, 1)));
+        // The 149 entry is a same-cadence change: twelve charges of 149 in 2027.
         var next = Assert.Single(Totals([state], ReportPeriod.ForYear(2027)));
         Assert.Equal(1788.00m, next.Total);
         Assert.Equal(149.00m, next.MonthlyAverage);
@@ -533,10 +535,10 @@ public sealed class SubscriptionCalculatorTests
         Assert.Equal(SubscriptionStatus.Ended, SubscriptionCalculator.StatusOn(state, Today, TestZones.Utc));
         Assert.Equal(149.00m, SubscriptionCalculator.CurrentPrice(state, Today).Amount);
 
-        // Jan 1 - Jun 30 2026 is 181 days: 1788 * 181 / 365 = 886.652..., average 886.652... / 12 = 73.887...
+        // The charges of 2026 up to the inclusive end date are Jan 1 ... Jun 1: 6 * 149 = 894.00, average 894 / 12 = 74.50.
         var total = Assert.Single(Totals([state]));
-        Assert.Equal(886.65m, total.Total);
-        Assert.Equal(73.89m, total.MonthlyAverage);
+        Assert.Equal(894.00m, total.Total);
+        Assert.Equal(74.50m, total.MonthlyAverage);
         Assert.Equal(1, total.ActiveCount);
         var afterwards = Assert.Single(Totals([state], ReportPeriod.ForYear(2027)));
         Assert.Equal(0.00m, afterwards.Total);
@@ -553,9 +555,9 @@ public sealed class SubscriptionCalculatorTests
         Assert.Equal(SubscriptionStatus.NotStarted, SubscriptionCalculator.StatusOn(state, Today, TestZones.Utc));
         Assert.Equal(60.00m, SubscriptionCalculator.CurrentPrice(state, Today).Amount);
 
-        // Dec 1 - Dec 31 2026 is 31 days: 720 * 31 / 365 = 61.150...
+        // The only charge in 2026 is the one on the start date, Dec 1: 60.00 (nothing is prorated per day).
         var total = Assert.Single(Totals([state]));
-        Assert.Equal(61.15m, total.Total);
+        Assert.Equal(60.00m, total.Total);
         Assert.Equal(1, total.ActiveCount);
         Assert.False(SubscriptionCalculator.UpcomingPriceChange(state, Today));
         var only = Assert.Single(SubscriptionCalculator.History(state, Today));
@@ -581,6 +583,16 @@ public sealed class SubscriptionCalculatorTests
         var single = new ReportPeriod(ReportPeriodKind.CalendarYear, 2026, new DateOnly(2026, 11, 13), new DateOnly(2026, 11, 13));
         Assert.Equal(1, SubscriptionCalculator.PeriodCost(active, single, []).ChargedDays);
         Assert.Equal(0, SubscriptionCalculator.PeriodCost(ended, single, []).ChargedDays);
+
+        // Monthly from Jan 1 has no charge on Nov 13: the day is active but costs nothing.
+        Assert.Equal(Fraction.Zero, SubscriptionCalculator.PeriodCost(active, single, []).Cost);
+
+        // With the end date on a charge date (Nov 1) that charge counts, and the next day has neither a charge nor a chargeable day.
+        var onCharge = State(Sub("C", "DKK", "10.00", "month", 1, "2024-01-01", "2026-11-01"));
+        var chargeDay = new ReportPeriod(ReportPeriodKind.CalendarYear, 2026, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 1));
+        var dayAfter = new ReportPeriod(ReportPeriodKind.CalendarYear, 2026, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 2));
+        Assert.Equal(new PeriodCharge(Fraction.FromDecimal(10m), 1), SubscriptionCalculator.PeriodCost(onCharge, chargeDay, []));
+        Assert.Equal(new PeriodCharge(Fraction.Zero, 0), SubscriptionCalculator.PeriodCost(onCharge, dayAfter, []));
         Assert.Equal("not-started", SubscriptionStatus.NotStarted.ToWire());
         Assert.Equal("active", SubscriptionStatus.Active.ToWire());
         Assert.Equal("ended", SubscriptionStatus.Ended.ToWire());
@@ -598,10 +610,13 @@ public sealed class SubscriptionCalculatorTests
         };
         var totals = Totals(subs);
 
-        // 2026 has 365 days, so a full year at a constant price is exactly the yearly cost.
-        // DKK: 129 * 12 + 45 * 52 = 1548 + 2340 = 3888.
+        // DKK: 12 monthly charges of 129 = 1548, plus the weekly charges of 45 in 2026. The weekly count depends on the weekday of the
+        // anchor (2024-03-01 + 7k), so it comes from the independent oracle, not from hand arithmetic.
+        var weeklyCharges = ChargeTestKit.Oracle(subs[1], Year2026, []).Dates.Count;
+        Assert.InRange(weeklyCharges, 52, 53);
+        var dkkTotal = 1548.00m + (45m * weeklyCharges);
         Assert.Equal(["DKK", "EUR", "USD"], totals.Select(t => t.Currency));
-        Assert.Equal(new CurrencyTotal("DKK", 2, 3888.00m, 324.00m, 2), totals[0]);
+        Assert.Equal(new CurrencyTotal("DKK", 2, dkkTotal, Math.Round(dkkTotal / 12m, 2, MidpointRounding.AwayFromZero), 2), totals[0]);
         Assert.Equal(new CurrencyTotal("EUR", 2, 143.88m, 11.99m, 1), totals[1]);
         Assert.Equal(new CurrencyTotal("USD", 2, 59.88m, 4.99m, 1), totals[2]);
     }
@@ -610,6 +625,7 @@ public sealed class SubscriptionCalculatorTests
     public void EX_006_totals_round_once()
     {
         var subs = new[] { State(Sub("A", "DKK", "1490.00", "year", 1, "2024-01-01")), State(Sub("B", "DKK", "1490.00", "year", 1, "2024-01-01")) };
+        // Each yearly 1490 is charged on Jan 1 2026 (the anchor is Jan 1 2024): one charge each.
         var total = Assert.Single(Totals(subs));
         Assert.Equal(2980.00m, total.Total);
         Assert.Equal(248.33m, total.MonthlyAverage);
