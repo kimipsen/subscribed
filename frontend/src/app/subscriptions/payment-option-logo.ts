@@ -1,4 +1,4 @@
-import { Component, computed, input, linkedSignal } from '@angular/core';
+import { Component, computed, input, linkedSignal, ChangeDetectionStrategy } from '@angular/core';
 import { GENERIC_CARD_LOGO, logoFor } from './payment-option-brands';
 import { PaymentOptionBrand } from './subscription.models';
 
@@ -9,6 +9,7 @@ import { PaymentOptionBrand } from './subscription.models';
 @Component({
   selector: 'app-payment-option-logo',
   host: { class: 'inline-flex flex-none align-middle' },
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<img class="object-contain rounded-sm" [src]="src()" alt="" loading="lazy" [attr.width]="size()" [attr.height]="size()" (error)="failed.set(true)" />`,
 })
 export class PaymentOptionLogo {

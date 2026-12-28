@@ -1,10 +1,10 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { House, LucideAngularModule, PanelLeftClose, PanelLeftOpen, Users, Wallet } from 'lucide-angular';
+import { LucideHouse, LucidePanelLeftClose, LucidePanelLeftOpen, LucideUsers, LucideWallet } from '@lucide/angular';
 import { SessionService } from './session';
 import { Notice } from './ui/notice';
 import { SidebarService } from './sidebar/sidebar';
@@ -19,8 +19,9 @@ const NAV_BREAKPOINT_QUERY = '(min-width: 900px)';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, FormsModule, TranslatePipe, LucideAngularModule, Notice],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, FormsModule, TranslatePipe, LucideHouse, LucidePanelLeftClose, LucidePanelLeftOpen, LucideUsers, LucideWallet, Notice],
   templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'block min-h-dvh', '(keydown.escape)': 'menuOpen.set(false)' },
 })
 export class App {
@@ -35,7 +36,6 @@ export class App {
   };
   readonly session = inject(SessionService);
   readonly sidebar = inject(SidebarService);
-  protected readonly icons = { House, Users, Wallet, PanelLeftClose, PanelLeftOpen };
   readonly router = inject(Router);
   readonly menuOpen = signal(false);
   /** Members get the Menu button and the drawer, so their header controls move into the drawer below `nav`. */

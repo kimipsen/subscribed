@@ -38,25 +38,29 @@
       (keydown.escape)="menuOpen.set(false)">
       <button class="hidden min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-4 py-3 text-start hover:bg-base-content/10 nav:flex nav:group-data-[collapsed=true]:tooltip nav:group-data-[collapsed=true]:tooltip-right nav:group-data-[collapsed=true]:justify-center nav:group-data-[collapsed=true]:px-0" type="button" aria-controls="primary-nav" [attr.aria-expanded]="!sidebar.collapsed()"
         [attr.aria-label]="(sidebar.collapsed() ? 'shell.nav.expand' : 'shell.nav.collapse') | t" (click)="sidebar.toggle()">
-        <lucide-icon class="shrink-0" [img]="sidebar.collapsed() ? icons.PanelLeftOpen : icons.PanelLeftClose" [size]="20" [strokeWidth]="2" aria-hidden="true" />
+        @if (sidebar.collapsed()) {
+          <svg lucidePanelLeftOpen class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
+        } @else {
+          <svg lucidePanelLeftClose class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
+        }
         <span data-nav-toggle-label class="nav:group-data-[collapsed=true]:sr-only">{{ (sidebar.collapsed() ? 'shell.nav.expand' : 'shell.nav.collapse') | t }}</span>
         <span class="tooltip-content hidden nav:group-data-[collapsed=true]:block" aria-hidden="true">{{ (sidebar.collapsed() ? 'shell.nav.expand' : 'shell.nav.collapse') | t }}</span>
       </button>
       <a routerLink="/" routerLinkActive [routerLinkActiveOptions]="{exact:true}" ariaCurrentWhenActive="page"
         class="relative flex min-h-11 items-center gap-3 rounded-md px-4 py-3 no-underline aria-[current=page]:bg-neutral aria-[current=page]:font-bold aria-[current=page]:text-neutral-content not-aria-[current=page]:hover:bg-base-content/10 nav:group-data-[collapsed=true]:tooltip nav:group-data-[collapsed=true]:tooltip-right nav:group-data-[collapsed=true]:justify-center nav:group-data-[collapsed=true]:px-0">
-        <lucide-icon class="shrink-0" [img]="icons.House" [size]="20" [strokeWidth]="2" aria-hidden="true" />
+        <svg lucideHouse class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
         <span data-nav-label class="nav:group-data-[collapsed=true]:sr-only">{{ 'shell.nav.home' | t }}</span>
         <span class="tooltip-content hidden nav:group-data-[collapsed=true]:block" aria-hidden="true">{{ 'shell.nav.home' | t }}</span>
       </a>
       <a routerLink="/household" routerLinkActive ariaCurrentWhenActive="page"
         class="relative flex min-h-11 items-center gap-3 rounded-md px-4 py-3 no-underline aria-[current=page]:bg-neutral aria-[current=page]:font-bold aria-[current=page]:text-neutral-content not-aria-[current=page]:hover:bg-base-content/10 nav:group-data-[collapsed=true]:tooltip nav:group-data-[collapsed=true]:tooltip-right nav:group-data-[collapsed=true]:justify-center nav:group-data-[collapsed=true]:px-0">
-        <lucide-icon class="shrink-0" [img]="icons.Users" [size]="20" [strokeWidth]="2" aria-hidden="true" />
+        <svg lucideUsers class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
         <span data-nav-label class="nav:group-data-[collapsed=true]:sr-only">{{ 'shell.nav.household' | t }}</span>
         <span class="tooltip-content hidden nav:group-data-[collapsed=true]:block" aria-hidden="true">{{ 'shell.nav.household' | t }}</span>
       </a>
       <a routerLink="/payment-options" routerLinkActive ariaCurrentWhenActive="page"
         class="relative flex min-h-11 items-center gap-3 rounded-md px-4 py-3 no-underline aria-[current=page]:bg-neutral aria-[current=page]:font-bold aria-[current=page]:text-neutral-content not-aria-[current=page]:hover:bg-base-content/10 nav:group-data-[collapsed=true]:tooltip nav:group-data-[collapsed=true]:tooltip-right nav:group-data-[collapsed=true]:justify-center nav:group-data-[collapsed=true]:px-0">
-        <lucide-icon class="shrink-0" [img]="icons.Wallet" [size]="20" [strokeWidth]="2" aria-hidden="true" />
+        <svg lucideWallet class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
         <span data-nav-label class="nav:group-data-[collapsed=true]:sr-only">{{ 'shell.nav.paymentOptions' | t }}</span>
         <span class="tooltip-content hidden nav:group-data-[collapsed=true]:block" aria-hidden="true">{{ 'shell.nav.paymentOptions' | t }}</span>
       </a>
@@ -97,17 +101,17 @@
       <nav [attr.aria-label]="'shell.primaryNav' | t" class="flex flex-col gap-1">
         <a routerLink="/" routerLinkActive [routerLinkActiveOptions]="{exact:true}" ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"
           class="flex min-h-11 items-center gap-3 rounded-md px-4 py-3 no-underline aria-[current=page]:bg-neutral aria-[current=page]:font-bold aria-[current=page]:text-neutral-content not-aria-[current=page]:hover:bg-base-content/10">
-          <lucide-icon class="shrink-0" [img]="icons.House" [size]="20" [strokeWidth]="2" aria-hidden="true" />
+          <svg lucideHouse class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
           <span>{{ 'shell.nav.home' | t }}</span>
         </a>
         <a routerLink="/household" routerLinkActive ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"
           class="flex min-h-11 items-center gap-3 rounded-md px-4 py-3 no-underline aria-[current=page]:bg-neutral aria-[current=page]:font-bold aria-[current=page]:text-neutral-content not-aria-[current=page]:hover:bg-base-content/10">
-          <lucide-icon class="shrink-0" [img]="icons.Users" [size]="20" [strokeWidth]="2" aria-hidden="true" />
+          <svg lucideUsers class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
           <span>{{ 'shell.nav.household' | t }}</span>
         </a>
         <a routerLink="/payment-options" routerLinkActive ariaCurrentWhenActive="page" (click)="menuOpen.set(false)"
           class="flex min-h-11 items-center gap-3 rounded-md px-4 py-3 no-underline aria-[current=page]:bg-neutral aria-[current=page]:font-bold aria-[current=page]:text-neutral-content not-aria-[current=page]:hover:bg-base-content/10">
-          <lucide-icon class="shrink-0" [img]="icons.Wallet" [size]="20" [strokeWidth]="2" aria-hidden="true" />
+          <svg lucideWallet class="shrink-0" [size]="20" [strokeWidth]="2" aria-hidden="true"></svg>
           <span>{{ 'shell.nav.paymentOptions' | t }}</span>
         </a>
       </nav>

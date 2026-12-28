@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { SessionService } from '../session';
 import { Panel } from '../ui/panel';
@@ -7,6 +7,7 @@ import { Panel } from '../ui/panel';
 @Component({
   selector: 'app-session-unavailable',
   imports: [Panel, TranslatePipe],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-panel [narrow]="true">
       <h1 class="mt-0 mb-2 text-2xl font-semibold wrap-anywhere" tabindex="-1">{{ 'unavailable.heading' | t }}</h1>

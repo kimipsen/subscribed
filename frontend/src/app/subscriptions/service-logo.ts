@@ -1,4 +1,4 @@
-import { Component, computed, input, linkedSignal } from '@angular/core';
+import { Component, computed, input, linkedSignal, ChangeDetectionStrategy } from '@angular/core';
 
 /**
  * A service's logo, or an initial-letter fallback when there is none or it fails to load. The logo is decorative (`alt=""`):
@@ -7,6 +7,7 @@ import { Component, computed, input, linkedSignal } from '@angular/core';
 @Component({
   selector: 'app-service-logo',
   host: { class: 'inline-flex flex-none align-middle' },
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @if (logoUrl() && !failed()) {
       <img class="object-contain rounded-sm" [src]="logoUrl()" alt="" loading="lazy" [attr.width]="size()" [attr.height]="size()" (error)="failed.set(true)" />

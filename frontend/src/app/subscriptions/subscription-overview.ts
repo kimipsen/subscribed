@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LanguageService, Message, MessageKey } from '../i18n/i18n';
 import { TranslatePipe } from '../i18n/translate.pipe';
@@ -53,6 +53,7 @@ const FAILURE_KEYS: Record<number, MessageKey> = {
 @Component({
   selector: 'app-subscription-overview',
   imports: [NgTemplateOutlet, RouterLink, TranslatePipe, ServiceLogo, FormField, Notice, PeriodSelector, SkeletonBlock, StatusBadge],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './subscription-overview.html',
 })
 export class SubscriptionOverviewComponent {
