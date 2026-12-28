@@ -1,6 +1,6 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, ComponentRef, DestroyRef, ViewContainerRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, ComponentRef, DestroyRef, ViewContainerRef, computed, effect, inject, signal, untracked, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -18,6 +18,7 @@ import { SkeletonBlock } from './ui/skeleton-block';
 @Component({
   selector: 'app-foundation-page',
   imports: [FormsModule, DatePipe, RouterLink, TranslatePipe, SessionUnavailable, SubscriptionOverviewComponent, Notice, Panel, SkeletonBlock],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './foundation-page.html',
 })
 export class FoundationPage {

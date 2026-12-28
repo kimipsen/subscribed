@@ -1,6 +1,6 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LanguageService, Message } from './i18n/i18n';
 import { TranslatePipe } from './i18n/translate.pipe';
@@ -26,6 +26,7 @@ const URN = 'urn:subscribed:problem:';
   selector: 'app-mcp-tokens-panel',
   imports: [FormsModule, DatePipe, TranslatePipe, Notice, Panel, SkeletonBlock],
   host: { class: 'block' },
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './mcp-tokens-panel.html',
 })
 export class McpTokensPanel {

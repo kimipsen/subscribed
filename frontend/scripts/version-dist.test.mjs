@@ -21,8 +21,12 @@ test('no production bundle contains the __APP_VERSION__ placeholder', () => {
 });
 
 test('a bundle contains the expected version as a quoted literal', () => {
+  // The minifier may emit the literal with double quotes, single quotes or backticks.
   const quoted = JSON.stringify(expected);
-  const found = bundles().filter(({ text }) => text.includes(quoted)).map(({ name }) => name);
+  const forms = [quoted, `'${expected}'`, `\`${expected}\``];
+  const found = bundles()
+    .filter(({ text }) => forms.some((form) => text.includes(form)))
+    .map(({ name }) => name);
   assert.ok(found.length > 0, `no bundle contains the literal ${quoted}`);
 });
 

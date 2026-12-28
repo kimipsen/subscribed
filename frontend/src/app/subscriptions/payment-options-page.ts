@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Injector, afterNextRender, effect, inject, signal, untracked } from '@angular/core';
+import { Component, Injector, afterNextRender, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -35,6 +35,7 @@ const SERVER_KEYS: Readonly<Record<OptionField, MessageKey>> = {
 @Component({
   selector: 'app-payment-options-page',
   imports: [FormsModule, RouterLink, TranslatePipe, SessionUnavailable, PaymentOptionLogo, FormField, Notice, Panel, SkeletonBlock],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './payment-options-page.html',
 })
 export class PaymentOptionsPage {

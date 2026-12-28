@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -82,6 +82,7 @@ const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.i
 @Component({
   selector: 'app-subscription-detail-page',
   imports: [FormsModule, NgTemplateOutlet, RouterLink, TranslatePipe, SessionUnavailable, ServiceLogo, PaymentOptionLogo, FormField, Notice, Panel, PeriodSelector, SkeletonBlock, StatusBadge],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './subscription-detail-page.html',
 })
 export class SubscriptionDetailPage {

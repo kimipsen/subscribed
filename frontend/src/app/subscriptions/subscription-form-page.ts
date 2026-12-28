@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
@@ -87,6 +87,7 @@ export function normalizeNotes(value: string): string {
 @Component({
   selector: 'app-subscription-form-page',
   imports: [FormsModule, RouterLink, TranslatePipe, SessionUnavailable, ServiceLogo, FormField, Notice, Panel, SkeletonBlock],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './subscription-form-page.html',
 })
 export class SubscriptionFormPage {

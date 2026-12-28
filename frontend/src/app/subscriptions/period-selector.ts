@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, ChangeDetectionStrategy } from '@angular/core';
 import { LanguageService, Message } from '../i18n/i18n';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { FormField } from '../ui/form-field';
@@ -20,6 +20,7 @@ interface PeriodChoice {
 @Component({
   selector: 'app-period-selector',
   imports: [TranslatePipe, FormField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './period-selector.html',
 })
 export class PeriodSelector {
