@@ -218,7 +218,7 @@ slide animation.
 
 | Package | Licence | Copyright | Source | Version | Date added |
 | --- | --- | --- | --- | --- | --- |
-| lucide-angular | ISC | Lucide Contributors; portions from Cole Bemis / Feather, MIT | https://github.com/lucide-icons/lucide | 1.0.0 | 2026-11-17 |
+| @lucide/angular | ISC | Lucide Contributors; portions from Cole Bemis / Feather, MIT | https://github.com/lucide-icons/lucide | 1.96.0 | 2026-11-17 |
 
 The production build writes the full licence texts to `dist/subscribed/3rdpartylicenses.txt`. Logo files
 are tracked separately in `public/logos/LICENSES.md`.

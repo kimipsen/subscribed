@@ -719,6 +719,47 @@ describe('Mobile navigation drawer', () => {
       expect(fixture.nativeElement.querySelector('nav')?.id).toBe('primary-nav');
     });
 
+    it('renders the @lucide/angular icons: one distinct icon per place, same attributes as lucide-angular, no lucide-icon element', async () => {
+      const fixture = await render();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('lucide-icon')).toBeNull();
+      const iconOf = (container: Element) => queryAll<SVGElement>(container, 'svg.lucide');
+      // The package adds the canonical class first, then aliases such as lucide-home for lucide-house.
+      const lucideClass = (icon: Element) => Array.from(icon.classList).find((name) => name.startsWith('lucide-'));
+      const expectAttributes = (icon: SVGElement) => {
+        expect(icon.getAttribute('aria-hidden')).toBe('true');
+        expect(icon.getAttribute('width')).toBe('20');
+        expect(icon.getAttribute('height')).toBe('20');
+        expect(icon.getAttribute('stroke-width')).toBe('2');
+        expect(icon.classList.contains('shrink-0')).toBe(true);
+      };
+      const sidebar = query(fixture, '#primary-nav');
+      const toggleIcon = iconOf(query(sidebar, 'button[aria-controls="primary-nav"]'));
+      expect(toggleIcon).toHaveLength(1);
+      const expandedIcon = lucideClass(toggleIcon[0]);
+      const links = queryAll<HTMLAnchorElement>(sidebar, 'a', { min: 3 });
+      const linkIcons = links.map((link) => iconOf(link));
+      linkIcons.forEach((icons) => expect(icons).toHaveLength(1));
+      const drawerIcons = queryAll<HTMLAnchorElement>(dialog(fixture), 'nav a', { min: 3 }).map((link) => iconOf(link));
+      drawerIcons.forEach((icons) => expect(icons).toHaveLength(1));
+      [toggleIcon[0], ...linkIcons.map((icons) => icons[0]), ...drawerIcons.map((icons) => icons[0])].forEach(expectAttributes);
+
+      const sidebarClasses = [expandedIcon, ...linkIcons.map((icons) => lucideClass(icons[0]))];
+      expect(sidebarClasses).toEqual(['lucide-panel-left-close', 'lucide-house', 'lucide-users', 'lucide-wallet']);
+      expect(new Set(sidebarClasses).size).toBe(4);
+      expect(drawerIcons.map((icons) => lucideClass(icons[0]))).toEqual(['lucide-house', 'lucide-users', 'lucide-wallet']);
+
+      const toggle = () => query<HTMLButtonElement>(sidebar, 'button[aria-controls="primary-nav"]');
+      toggle().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const collapsedIcon = iconOf(toggle());
+      expect(collapsedIcon).toHaveLength(1);
+      expectAttributes(collapsedIcon[0]);
+      expect(lucideClass(collapsedIcon[0])).toBe('lucide-panel-left-open');
+      expect(lucideClass(collapsedIcon[0])).not.toBe(expandedIcon);
+    });
+
     it('carries nav:open:hidden and open:flex, never a bare or nav: display utility, and no data-nav-label', async () => {
       const fixture = await render();
       const drawer = dialog(fixture);
