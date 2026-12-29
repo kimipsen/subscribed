@@ -100,11 +100,29 @@ public sealed class SpaHost
         }
     }
 
-    /// <summary>Angular output names carry a content hash: name-ABCDEFGH.ext.</summary>
+    /// <summary>
+    /// Angular output names carry an 8-character content hash: name-ABCDEFGH.ext. The hash can
+    /// contain '-' and '_' as well as letters and digits, so it is the last 8 characters of the
+    /// stem, preceded by a dash, rather than the text after the last dash. Only the build's own
+    /// script and style files count: an unhashed logo or icon whose name happens to end that way
+    /// must stay no-cache, since immutable would pin a stale copy for a year.
+    /// </summary>
     private static bool IsHashed(string fileName)
     {
+        var extension = Path.GetExtension(fileName);
+        if (!extension.Equals(".js", StringComparison.OrdinalIgnoreCase)
+            && !extension.Equals(".css", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         var stem = Path.GetFileNameWithoutExtension(fileName);
-        var dash = stem.LastIndexOf('-');
-        return dash > 0 && stem.Length - dash - 1 >= 8 && stem[(dash + 1)..].All(char.IsAsciiLetterOrDigit);
+        // name + '-' + 8 hash characters, with a non-empty name.
+        if (stem.Length < 10 || stem[^9] != '-')
+        {
+            return false;
+        }
+
+        return stem[^8..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
     }
 }
