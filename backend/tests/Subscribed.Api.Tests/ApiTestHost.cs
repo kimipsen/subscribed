@@ -302,6 +302,11 @@ public static class SpaFixture
         File.WriteAllText(Path.Combine(root, "index.html"),
             "<!doctype html><html><head><style nonce=\"__CSP_NONCE__\">body{}</style></head><body><app-root ngCspNonce=\"__CSP_NONCE__\"></app-root><script src=\"main-ABCDEFGH.js\"></script></body></html>");
         File.WriteAllText(Path.Combine(root, "main-ABCDEFGH.js"), "console.log('synthetic');");
+        File.WriteAllText(Path.Combine(root, "chunk-Dg4RP_C8.js"), "console.log('synthetic');");
+        File.WriteAllText(Path.Combine(root, "chunk-B0yfDK-g.js"), "console.log('synthetic');");
+        File.WriteAllText(Path.Combine(root, "styles-AB_CD-EF.css"), "/* synthetic */");
+        File.WriteAllText(Path.Combine(root, "theme-init.js"), "console.log('synthetic');");
+        File.WriteAllText(Path.Combine(root, "logo-ABCDEFGH.png"), "x");
         File.WriteAllText(Path.Combine(root, "favicon.ico"), "x");
         return root;
     });

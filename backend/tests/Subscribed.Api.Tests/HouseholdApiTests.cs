@@ -471,6 +471,22 @@ public sealed class HouseholdApiTests(PostgresFixture pg)
         Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
         Assert.Contains("immutable", asset.Headers.CacheControl?.ToString(), StringComparison.Ordinal);
 
+        // Angular 22 hashes can contain '_' and '-'; those assets are immutable too.
+        foreach (var hashed in new[] { "/chunk-Dg4RP_C8.js", "/chunk-B0yfDK-g.js", "/styles-AB_CD-EF.css" })
+        {
+            using var hashedAsset = await host.Client.GetAsync(new Uri(hashed, UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, hashedAsset.StatusCode);
+            Assert.Contains("immutable", hashedAsset.Headers.CacheControl?.ToString(), StringComparison.Ordinal);
+        }
+
+        // Files without a build hash stay no-cache, including a logo whose name ends like one.
+        foreach (var unhashed in new[] { "/theme-init.js", "/logo-ABCDEFGH.png", "/favicon.ico" })
+        {
+            using var unhashedAsset = await host.Client.GetAsync(new Uri(unhashed, UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, unhashedAsset.StatusCode);
+            Assert.Equal("no-cache", unhashedAsset.Headers.CacheControl?.ToString());
+        }
+
         using var missingAsset = await host.Client.GetAsync(new Uri("/missing-file.js", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.NotFound, missingAsset.StatusCode);
     }
